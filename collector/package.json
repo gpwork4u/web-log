@@ -1,0 +1,9 @@
+{
+  "name": "web-log-collector",
+  "version": "0.1.0",
+  "private": true,
+  "bin": { "web-log-collector": "./server.js" },
+  "scripts": {
+    "start": "node server.js"
+  }
+}

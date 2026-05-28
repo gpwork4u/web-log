@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Web Log Capture",
+  "version": "0.1.0",
+  "description": "持續攔截 HTTP(S) 流量並送到本地 collector，供 Claude skill 解析。",
+  "permissions": [
+    "webRequest",
+    "debugger",
+    "storage",
+    "tabs",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>",
+    "http://localhost:9999/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Web Log Capture"
+  }
+}
