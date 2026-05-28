@@ -100,25 +100,73 @@ ln -s ~/project/web-log/skill ~/.claude/skills/web-log-parse
 | `method` | `POST` | HTTP method（WebSocket 用 `WS`） |
 | `urlRegex` | `\.json$` | 完整 URL regex |
 
-Rule 由上往下，第一個命中為準；沒命中時走 `defaultAction`。
+**判斷邏輯**：rules 由上往下檢查，第一個**所有條件都命中**的 rule 決定 allow / deny；都沒命中就走 `defaultAction`。
 
-**範例 1：只抓自家 API 的 POST**
-```
-default action: deny
-rule 1: allow  host=api.foo.com  method=POST
-```
+> 同一條 rule 的多個欄位是 **AND**（全部要符合才算命中）。`host` / `pathPrefix` / `urlRegex` 是子字串或 regex，留空 = 不檢查那個欄位。
 
-**範例 2：抓 WebSocket，排除靜態檔**
-```
-default action: allow
-rule 1: deny  urlRegex=\.(png|jpg|css|js|woff2)$
-```
+#### 範例 1：只抓自家 API 的 POST（最常用）
+> 「我在 debug 自己後端，其他 GA / Sentry / 廣告流量都不要抓」
 
-也可以從 CLI 改（extension 每 5 秒會 sync）：
+| # | action | host | path | method | urlRegex |
+|---|---|---|---|---|---|
+| default | **deny** | | | | |
+| 1 | allow | `api.foo.com` | | `POST` | |
+
+效果：只有 `*api.foo.com*` 的 POST 進 buffer，其他全部 drop。
+
+#### 範例 2：抓全站但排除靜態檔與第三方追蹤
+> 「想看 page 全貌但別被 CSS/JS 跟 GA 洗版」
+
+| # | action | host | path | method | urlRegex |
+|---|---|---|---|---|---|
+| default | **allow** | | | | |
+| 1 | deny | | | | `\.(png\|jpg\|gif\|webp\|svg\|css\|js\|woff2?\|map)(\?.*)?$` |
+| 2 | deny | `google-analytics.com` | | | |
+| 3 | deny | `doubleclick.net` | | | |
+| 4 | deny | `sentry.io` | | | |
+
+#### 範例 3：只抓 WebSocket
+> 「只在 debug 即時推播，HTTP 全部不要」
+
+| # | action | host | path | method | urlRegex |
+|---|---|---|---|---|---|
+| default | **deny** | | | | |
+| 1 | allow | | | | `^wss?://` |
+
+#### 範例 4：抓兩個 host，且每個 host 限定 path
+> 「prod API 全收，staging 只看 /v2 新版」
+
+| # | action | host | path | method | urlRegex |
+|---|---|---|---|---|---|
+| default | **deny** | | | | |
+| 1 | allow | `api.prod.foo.com` | | | |
+| 2 | allow | `api.stg.foo.com` | `/v2/` | | |
+
+#### 範例 5：排除某個吵的 endpoint，其餘 API 都收
+> 「`/heartbeat` 一秒打三次很煩」
+
+| # | action | host | path | method | urlRegex |
+|---|---|---|---|---|---|
+| default | **deny** | | | | |
+| 1 | deny | `api.foo.com` | `/heartbeat` | | |
+| 2 | allow | `api.foo.com` | | | |
+
+> ⚠️ 順序很重要：deny `/heartbeat` 必須在 allow `host=api.foo.com` **之前**，否則會先被 allow 命中。
+
+#### 從 CLI 設定（extension 每 5 秒會自動 sync 回來）
 ```bash
+# 對應範例 1
 curl -X POST http://127.0.0.1:9999/config \
   -H 'Content-Type: application/json' \
-  -d '{"rules":[{"action":"allow","host":"api.foo.com"}],"defaultAction":"deny"}'
+  -d '{
+    "rules": [
+      {"action": "allow", "host": "api.foo.com", "method": "POST"}
+    ],
+    "defaultAction": "deny"
+  }'
+
+# 查目前生效的 rules
+curl -s http://127.0.0.1:9999/config | jq .
 ```
 
 ### 透過 Claude 查詢
