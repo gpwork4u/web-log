@@ -18,8 +18,11 @@ web-log/
 ├── collector/        Node.js HTTP server（localhost:9999）
 │   ├── server.js         in-memory ring buffer，預設 2 GiB
 │   └── package.json
-└── skill/            web-log-parse skill（給 Claude Code 用）
-    └── SKILL.md
+└── skills/           Claude Code skills
+    ├── web-log-parse/SKILL.md    查詢 / 解析 buffer 內封包
+    └── web-log-watch/            阻塞等待特定封包出現後返回
+        ├── SKILL.md
+        └── scripts/wait-for.sh
 ```
 
 ---
@@ -76,13 +79,15 @@ WEB_LOG_MAX_BYTES=$((512*1024*1024)) node server.js
 2. 「載入未封裝項目」→ 選 `~/project/web-log/extension`
 3. 點 extension 圖示打開 popup → 按 **Start capturing**
 
-### 4. 安裝 skill（給 Claude Code 用）
+### 4. 安裝 skills（給 Claude Code 用）
 
 ```bash
-ln -s ~/project/web-log/skill ~/.claude/skills/web-log-parse
+ln -s ~/project/web-log/skills/web-log-parse ~/.claude/skills/web-log-parse
+ln -s ~/project/web-log/skills/web-log-watch ~/.claude/skills/web-log-watch
 ```
 
-之後在 Claude Code 直接說「幫我看剛剛的 web log」就會自動觸發。
+- **`web-log-parse`** — 查詢 / 解析。「幫我看剛剛的 web log」「找 5xx」
+- **`web-log-watch`** — 阻塞等待。「等到 `/login` POST 出現再繼續」「等 ws 收到 ready 訊息」
 
 ---
 
@@ -169,7 +174,7 @@ curl -X POST http://127.0.0.1:9999/config \
 curl -s http://127.0.0.1:9999/config | jq .
 ```
 
-### 透過 Claude 查詢
+### 透過 Claude 查詢（web-log-parse）
 
 直接用自然語言，skill 會打 collector API：
 
@@ -179,6 +184,23 @@ curl -s http://127.0.0.1:9999/config | jq .
 - 「剛才那個 `/v1/login` 的 response body 是什麼？」
 - 「看 WebSocket 收到的 frame」
 - 「client 送出去的 ws message」
+
+### 等到特定封包出現再繼續（web-log-watch）
+
+讓 Claude 阻塞等待，命中後拿到 matched events 接著實作下一步：
+
+- 「等使用者登入完，拿到 `/login` response 後再繼續實作」
+- 「等 WebSocket 收到含 `"type":"ready"` 的 frame 才開始 client 端 code」
+- 「等任何 5xx 出現就停下來幫我看」
+
+底層腳本：
+```bash
+skills/web-log-watch/scripts/wait-for.sh \
+  --host api.foo.com --method POST --path /login --timeout 180
+# exit 0 + JSON matched events / exit 124 timeout / exit 2 collector offline
+```
+
+Flags：`--host` `--method` `--path` `--url` `--status`（regex）`--source` `--kind` `--direction` `--contains`（payload 文本 grep）`--timeout`（秒，0=永遠）`--interval`（poll 間隔）`--limit`。
 
 ### 直接打 API
 
