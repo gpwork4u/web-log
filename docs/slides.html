@@ -438,7 +438,75 @@ $ wait-for.sh \
     </div>
   </section>
 
-  <!-- 12: Takeaway -->
+  <!-- 12: Real demo intro -->
+  <section class="slide">
+    <div class="eyebrow">實戰 / Real case</div>
+    <h2>抓 Facebook 動態牆</h2>
+    <p class="muted" style="margin-top: 8px; max-width: 900px">
+      實際在 buffer 裡撈出 FB 用哪支 GraphQL doc 在拉動態牆，把 token 抽出來，重組請求，parse 串流回應。
+    </p>
+    <div class="flow" style="margin-top: 32px">
+      <div class="step"><strong>① Capture</strong><p>滾動 FB 動態牆，extension 抓到 <code>/api/graphql/</code> POST</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><strong>② Identify</strong><p>看 request body 找到 <code>fb_api_req_friendly_name</code></p></div>
+      <div class="arrow">→</div>
+      <div class="step"><strong>③ Extract</strong><p>從 buffer 抽 <code>fb_dtsg</code> / <code>lsd</code> / <code>cookie</code></p></div>
+      <div class="arrow">→</div>
+      <div class="step"><strong>④ Replay</strong><p>Python 重組 POST，parse Relay stream</p></div>
+    </div>
+    <div class="term" style="margin-top: 28px">
+      <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i> buffer 裡找到的關鍵欄位</div>
+<pre><span class="c"># 從 collector 撈 graphql POST，看 fb_api_req_friendly_name</span>
+$ curl -s <span class="s">'127.0.0.1:9999/events?host=facebook.com&urlContains=graphql&method=POST&summary=0'</span>
+
+  <span class="k">fb_api_req_friendly_name</span>:  <span class="accent">CometNewsFeedPaginationQuery</span>
+  <span class="k">doc_id</span>:                    <span class="accent">26908819108738741</span>
+  <span class="k">__crn</span>:                     comet.fbweb.CometHomeRoute   <span class="c">← 動態牆！</span>
+  <span class="k">variables</span>:                 {count:5, cursor, feedLocation:<span class="s">"NEWSFEED"</span>, orderby:[<span class="s">"TOP_STORIES"</span>]}</pre>
+    </div>
+  </section>
+
+  <!-- 13: Real demo result -->
+  <section class="slide">
+    <div class="eyebrow">實戰 / Result</div>
+    <h2>四步驟、能跑的腳本</h2>
+    <div class="grid-2" style="margin-top: 22px">
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i> ① 自動抽 token</div>
+<pre><span class="c"># 從 buffer 撈最新一筆 token 寫到 creds.json</span>
+$ bash scripts/extract-creds.sh > creds.json
+
+extract OK — masked:
+  c_user      <span class="n">100000193140824</span>
+  fb_dtsg     NAfwNT…<span class="warn">***</span>  (69 chars)
+  jazoest     <span class="n">25504</span>
+  lsd         CQ1Q_S…<span class="warn">***</span>  (22 chars)
+  cookie      datr=x…<span class="warn">***</span>  (462 chars)</pre>
+      </div>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i> ② replay + parse</div>
+<pre><span class="c"># 翻三頁，每頁 sleep 2s</span>
+$ python3 fb_newsfeed.py run --pages <span class="n">3</span>
+
+{
+  <span class="k">"author"</span>: <span class="s">"…"</span>,
+  <span class="k">"created_at"</span>: <span class="n">1780...</span>,
+  <span class="k">"message"</span>: <span class="s">"今天晚上有個重頭戲，</span>
+              <span class="s">我要開源我自己訓練的</span>
+              <span class="s">自動剪輯…"</span>,
+  <span class="k">"permalink"</span>: <span class="s">"facebook.com/…"</span>,
+  <span class="k">"reactions"</span>: <span class="n">…</span>,
+  <span class="k">"comments"</span>: <span class="n">…</span>
+}</pre>
+      </div>
+    </div>
+    <p class="muted" style="margin-top: 24px; font-family: var(--mono); font-size: clamp(13px,1.1vw,15px); line-height: 1.6">
+      檔案：<span class="accent2">examples/fb-newsfeed/</span><br/>
+      ⚠️ FB ToS 禁止自動化抓取 — 此例僅本機 debug 用；session token 切勿外流、不要 commit。
+    </p>
+  </section>
+
+  <!-- 14: Takeaway -->
   <section class="slide">
     <div class="eyebrow">收穫 / Takeaways</div>
     <h2>能丟給 AI 的<br/>就<span class="accent">不要自己搬</span></h2>
