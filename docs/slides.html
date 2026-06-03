@@ -163,10 +163,42 @@
     <div class="footnote">chunping.wang · 2026-06</div>
   </section>
 
-  <!-- 2: 緣起 -->
+  <!-- 2: google-chat-bot 在做什麼 -->
+  <section class="slide">
+    <div class="eyebrow">背景 / Context</div>
+    <h2>那個 google-chat-bot<br/>在做什麼</h2>
+    <div class="grid-2" style="margin-top: 30px">
+      <div>
+        <p>把 LLM 接進 Google Chat，當成團隊裡的 AI 同事：</p>
+        <ul class="clean">
+          <li><strong>接 message</strong>　使用者在 Chat 室 <code>@bot</code> 提問</li>
+          <li><strong>抓 context</strong>　翻 thread 歷史 / 找相關文件 / 看附件</li>
+          <li><strong>呼 LLM</strong>　把素材塞進 prompt，產出回應</li>
+          <li><strong>回 Chat</strong>　貼回原 thread，必要時帶 quick reply 按鈕</li>
+        </ul>
+        <p class="muted" style="margin-top: 18px">技術上要打的 API：Google Chat REST、Drive、Calendar、Workspace User Info ⋯⋯ 每支都得驗格式、驗欄位、驗權限。</p>
+      </div>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i> Google Chat</div>
+<pre><span class="c">— Engineering #general —</span>
+
+<span class="accent2">@chunping</span>  <span class="accent">@bot</span> 幫我約一下下週跟 X 團隊的會
+              他們時區在 PST
+
+<span class="accent2">@bot</span>     找到 3 個可行時段：
+        ① <span class="n">12/9 (Mon) 10:00 PT / 02:00 TW+1</span>
+        ② <span class="n">12/10 (Tue) 14:00 PT / 06:00 TW+1</span>
+        ③ <span class="n">12/11 (Wed) 09:00 PT / 01:00 TW+1</span>
+        要我直接幫你發 invite 嗎？
+        <span class="muted">[① ② ③ 取消]</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3: 緣起 -->
   <section class="slide">
     <div class="eyebrow">緣起 / Origin</div>
-    <h2>事情的開頭是<br/>一個 google-chat-bot</h2>
+    <h2>但開發過程<br/>遇到一個老問題</h2>
     <div class="grid-2" style="margin-top: 30px">
       <div>
         <p>當時在串 Google Chat API，每次要驗證一個流程就得：</p>
