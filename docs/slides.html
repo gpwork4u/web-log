@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Web Log Capture × Claude Skills</title>
+<style>
+  :root {
+    --bg: #0b0d10;
+    --panel: #11151a;
+    --line: #1f2630;
+    --text: #e6edf3;
+    --muted: #8b98a9;
+    --accent: #7ee787;
+    --accent2: #79c0ff;
+    --warn: #ffa657;
+    --pink: #ff7b72;
+    --mono: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, monospace;
+    --sans: -apple-system, "Inter", "Helvetica Neue", "PingFang TC", "Noto Sans TC", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--bg); color: var(--text); font-family: var(--sans); }
+  body { overflow: hidden; }
+  .deck { position: relative; width: 100vw; height: 100vh; }
+  .slide {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: 6vh 8vw;
+    opacity: 0; visibility: hidden;
+    transition: opacity .35s ease;
+  }
+  .slide.active { opacity: 1; visibility: visible; }
+
+  /* progress */
+  .progress {
+    position: fixed; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--line); z-index: 10;
+  }
+  .progress > i {
+    display: block; height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    transition: width .35s ease;
+  }
+  .hud {
+    position: fixed; bottom: 16px; right: 24px;
+    font: 12px var(--mono); color: var(--muted); z-index: 10;
+    letter-spacing: .04em;
+  }
+  .hud kbd {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 4px;
+    padding: 1px 6px; margin: 0 2px; color: var(--text);
+  }
+
+  /* typography */
+  h1 { font-size: clamp(36px, 5.5vw, 84px); line-height: 1.05; margin: 0 0 .3em; letter-spacing: -.02em; font-weight: 700; }
+  h2 { font-size: clamp(28px, 3.6vw, 52px); line-height: 1.15; margin: 0 0 .5em; font-weight: 700; letter-spacing: -.01em; }
+  h3 { font-size: clamp(20px, 2vw, 28px); margin: 0 0 .5em; color: var(--muted); font-weight: 500; }
+  p, li { font-size: clamp(16px, 1.4vw, 21px); line-height: 1.6; color: var(--text); }
+  .muted { color: var(--muted); }
+  .accent { color: var(--accent); }
+  .accent2 { color: var(--accent2); }
+  .pink { color: var(--pink); }
+  .warn { color: var(--warn); }
+  .small { font-size: clamp(13px, 1.1vw, 15px); color: var(--muted); }
+  .eyebrow {
+    font: 600 13px var(--mono); letter-spacing: .25em; text-transform: uppercase;
+    color: var(--accent); margin-bottom: 18px;
+  }
+  code, pre { font-family: var(--mono); }
+  pre {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    padding: 18px 20px; font-size: clamp(13px, 1.05vw, 15px); line-height: 1.55;
+    overflow: auto; color: var(--text);
+  }
+  pre .c { color: var(--muted); }
+  pre .k { color: var(--pink); }
+  pre .s { color: var(--accent); }
+  pre .n { color: var(--accent2); }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+    padding: 22px 24px;
+  }
+  .card h4 {
+    margin: 0 0 8px; font: 600 14px var(--mono); letter-spacing: .15em;
+    text-transform: uppercase; color: var(--accent2);
+  }
+  .card p { margin: 0; color: var(--muted); font-size: clamp(14px, 1.1vw, 17px); }
+  .card.pop { border-color: #2b3a4a; }
+
+  ul.clean { list-style: none; padding: 0; margin: 0; }
+  ul.clean li { position: relative; padding-left: 28px; margin: 12px 0; }
+  ul.clean li::before {
+    content: "▸"; position: absolute; left: 0; top: 0; color: var(--accent);
+  }
+
+  .pill {
+    display: inline-block; padding: 4px 12px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); color: var(--muted);
+    font: 600 11px var(--mono); letter-spacing: .2em; text-transform: uppercase;
+  }
+
+  /* arrow flow */
+  .flow { display: flex; align-items: stretch; gap: 0; margin-top: 30px; }
+  .flow .step {
+    flex: 1; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 18px 18px;
+  }
+  .flow .step strong { display: block; color: var(--accent2); font-family: var(--mono); font-size: 14px; letter-spacing: .15em; text-transform: uppercase; margin-bottom: 6px; }
+  .flow .step p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+  .flow .arrow {
+    display: flex; align-items: center; padding: 0 14px;
+    color: var(--accent); font-family: var(--mono); font-size: 22px;
+  }
+
+  /* title slide */
+  .title-mark {
+    font: 600 13px var(--mono); letter-spacing: .35em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 28px;
+  }
+  .title-mark .dot { display: inline-block; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; margin-right: 10px; vertical-align: 2px; }
+  .title-gradient {
+    background: linear-gradient(135deg, var(--text) 0%, var(--accent) 60%, var(--accent2) 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+
+  /* quote slide */
+  .quote { font-size: clamp(28px, 3.6vw, 48px); line-height: 1.3; max-width: 1100px; font-weight: 500; }
+  .quote .by { display: block; margin-top: 28px; color: var(--muted); font-size: clamp(14px, 1.2vw, 18px); font-weight: 400; }
+
+  /* terminal */
+  .term {
+    background: #07090c; border: 1px solid var(--line); border-radius: 10px;
+    overflow: hidden;
+  }
+  .term .bar { background: #0f1318; border-bottom: 1px solid var(--line); padding: 8px 14px; font: 12px var(--mono); color: var(--muted); }
+  .term .bar i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  .term .bar i.r { background: #ff5f57; } .term .bar i.y { background: #febc2e; } .term .bar i.g { background: #28c840; }
+  .term pre { border: 0; border-radius: 0; background: transparent; margin: 0; }
+
+  .footnote { position: absolute; bottom: 4vh; left: 8vw; right: 8vw; color: var(--muted); font: 13px var(--mono); }
+</style>
+</head>
+<body>
+<div class="progress"><i id="bar"></i></div>
+<div class="hud">
+  <span id="pageno">1</span> / <span id="pagetot">12</span>
+  &nbsp;·&nbsp; <kbd>←</kbd><kbd>→</kbd> 切換
+</div>
+
+<div class="deck" id="deck">
+
+  <!-- 1: Title -->
+  <section class="slide">
+    <div class="title-mark"><span class="dot"></span>WEB LOG × CLAUDE</div>
+    <h1>讓 AI 自己<br/><span class="title-gradient">撈封包、讀 API</span></h1>
+    <p class="muted" style="font-size: clamp(18px,1.6vw,24px); max-width: 880px; margin-top: 20px">
+      一個 Chrome extension、一個 in-memory collector、兩個 Claude skill。<br/>
+      從 google-chat-bot 開發痛點長出來的工具鏈。
+    </p>
+    <div class="footnote">chunping.wang · 2026-06</div>
+  </section>
+
+  <!-- 2: 緣起 -->
+  <section class="slide">
+    <div class="eyebrow">緣起 / Origin</div>
+    <h2>事情的開頭是<br/>一個 google-chat-bot</h2>
+    <div class="grid-2" style="margin-top: 30px">
+      <div>
+        <p>當時在串 Google Chat API，每次要驗證一個流程就得：</p>
+        <ul class="clean">
+          <li>開 Chrome DevTools → Network</li>
+          <li>觸發動作 → 找到那一筆 request</li>
+          <li>Copy as cURL / Copy response</li>
+          <li>貼進 chat 視窗給 LLM 解讀</li>
+          <li>看 LLM 回什麼、再決定下一步</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>痛點</h4>
+        <p style="font-size: clamp(16px,1.4vw,20px); color: var(--text); line-height:1.6">
+          每個 API 都要做一次同樣的事。<br/>
+          <span class="pink">我變成了 LLM 的搬運工。</span>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3: 觀察 -->
+  <section class="slide">
+    <div class="eyebrow">觀察 / Insight</div>
+    <p class="quote">
+      「為什麼是 <span class="warn">我</span> 在做這件事？<br/>
+      LLM 應該<span class="accent"> 自己 </span>去撈封包、自己 parse 才對。」
+      <span class="by">— 那個下午的我</span>
+    </p>
+  </section>
+
+  <!-- 4: 反轉 -->
+  <section class="slide">
+    <div class="eyebrow">反轉 / Flip</div>
+    <h2>從「我餵 LLM」<br/>變成「<span class="accent">LLM 自己撈</span>」</h2>
+    <div class="flow" style="margin-top: 36px">
+      <div class="step">
+        <strong>BEFORE</strong>
+        <p>人盯 DevTools → 複製貼上 → 送進對話 → 等回答</p>
+      </div>
+      <div class="arrow">→</div>
+      <div class="step" style="border-color: #2c4a3a">
+        <strong>AFTER</strong>
+        <p>Browser 持續抓 → Buffer 在本機 → Skill 自取自解</p>
+      </div>
+    </div>
+    <p class="muted" style="margin-top: 36px; max-width: 900px">
+      人的角色從「中介」變成「下指令」：「幫我看剛剛 <code>/login</code> 回什麼」、
+      「等到 ws 收到 ready 訊息再繼續」。其他都交給 AI。
+    </p>
+  </section>
+
+  <!-- 5: 架構 -->
+  <section class="slide">
+    <div class="eyebrow">架構 / Architecture</div>
+    <h2>三個元件，各司其職</h2>
+    <div class="grid-3" style="margin-top: 30px">
+      <div class="card pop">
+        <h4>① Extension</h4>
+        <p style="color: var(--text); font-size: clamp(15px,1.2vw,18px)">Chrome MV3，攔截 HTTP(S) 與 WebSocket，含 filter rules</p>
+        <p class="small" style="margin-top: 12px; font-family: var(--mono)">webRequest + chrome.debugger</p>
+      </div>
+      <div class="card pop">
+        <h4>② Collector</h4>
+        <p style="color: var(--text); font-size: clamp(15px,1.2vw,18px)">Node HTTP server，純記憶體 ring buffer，預設 2 GiB</p>
+        <p class="small" style="margin-top: 12px; font-family: var(--mono)">127.0.0.1:9999</p>
+      </div>
+      <div class="card pop">
+        <h4>③ Claude Skills</h4>
+        <p style="color: var(--text); font-size: clamp(15px,1.2vw,18px)"><code>web-log-parse</code> 查詢解析<br/><code>web-log-watch</code> 阻塞等待</p>
+        <p class="small" style="margin-top: 12px; font-family: var(--mono)">~/.claude/skills/</p>
+      </div>
+    </div>
+    <div class="flow" style="margin-top: 40px">
+      <div class="step"><strong>Browser</strong><p>使用者操作頁面</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><strong>Extension</strong><p>抓 + filter</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><strong>Collector</strong><p>in-memory</p></div>
+      <div class="arrow">←</div>
+      <div class="step"><strong>Skill</strong><p>Claude 自取</p></div>
+    </div>
+  </section>
+
+  <!-- 6: Extension -->
+  <section class="slide">
+    <div class="eyebrow">① Extension</div>
+    <h2>瀏覽器這端攔截什麼</h2>
+    <div class="grid-2" style="margin-top: 24px">
+      <div>
+        <ul class="clean">
+          <li><strong>HTTP request</strong>　method、headers、body</li>
+          <li><strong>HTTP response</strong>　headers、status、<span class="accent">body</span>（透過 chrome.debugger）</li>
+          <li><strong>WebSocket</strong>　open / handshake / 每個 frame / close / error</li>
+          <li>單筆 body 上限 256 KiB（避免單筆爆 buffer）</li>
+          <li>批次每 1.5s flush 到 collector</li>
+        </ul>
+      </div>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i> popup</div>
+<pre>Web Log Capture
+🟢 capturing  queue:3
+buffer: 1842 events / 87.3M (max 2.0G)
+total:5210  dropped:0
+
+<span class="c">— Capture rules —</span>
+<span class="s">allow</span>  host=api.foo.com  m=POST
+<span class="s">allow</span>  urlRegex=^wss?://
+<span class="k">default: deny</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 7: Collector -->
+  <section class="slide">
+    <div class="eyebrow">② Collector</div>
+    <h2>不寫硬碟，<span class="accent">純 RAM ring buffer</span></h2>
+    <div class="grid-2" style="margin-top: 24px">
+      <div>
+        <ul class="clean">
+          <li>HTTP server listen <code>127.0.0.1:9999</code></li>
+          <li>Buffer 達上限就丟最舊（<code>totalDropped</code> 看丟了多少）</li>
+          <li>容量可調：<code>WEB_LOG_MAX_BYTES=...</code> 預設 2 GiB</li>
+          <li>Process 結束資料就消失，重啟 = 清空</li>
+          <li>Endpoints：<code>/ingest</code>　<code>/events</code>　<code>/event/:idx</code>　<code>/status</code>　<code>/clear</code>　<code>/config</code></li>
+        </ul>
+      </div>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i> curl /status</div>
+<pre>{
+  "count": <span class="n">1842</span>,
+  "bytesHuman": <span class="s">"87.3 MiB"</span>,
+  "maxBytesHuman": <span class="s">"2048.0 MiB"</span>,
+  "totalReceived": <span class="n">5210</span>,
+  "totalDropped": <span class="n">0</span>,
+  "rules": [
+    {<span class="k">"action"</span>: <span class="s">"allow"</span>,
+     <span class="k">"host"</span>: <span class="s">"api.foo.com"</span>}
+  ]
+}</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8: Skills -->
+  <section class="slide">
+    <div class="eyebrow">③ Claude Skills</div>
+    <h2>兩個 skill、兩種使用情境</h2>
+    <div class="grid-2" style="margin-top: 24px">
+      <div class="card pop">
+        <h4>web-log-parse</h4>
+        <p style="color: var(--text); font-size: clamp(16px,1.3vw,19px); margin-bottom: 14px">
+          想知道發生了什麼 → 直接問
+        </p>
+        <ul class="clean">
+          <li>「看最近 20 筆」</li>
+          <li>「找 api.foo.com 的 POST」</li>
+          <li>「<code>/v1/login</code> 回什麼？」</li>
+          <li>「看 ws 收到的 frame」</li>
+        </ul>
+        <p class="small" style="margin-top: 16px">底層走 <code>GET /events?...</code>，必要時拉 <code>summary=0</code> 看完整 body 再做 JSON / SSE / base64 / protobuf 解析。</p>
+      </div>
+      <div class="card pop">
+        <h4>web-log-watch</h4>
+        <p style="color: var(--text); font-size: clamp(16px,1.3vw,19px); margin-bottom: 14px">
+          等某件事發生 → 阻塞等
+        </p>
+        <ul class="clean">
+          <li>「等登入後再繼續實作」</li>
+          <li>「等 ws 出現 <code>"type":"ready"</code>」</li>
+          <li>「等任何 5xx 出現停下來」</li>
+        </ul>
+        <p class="small" style="margin-top: 16px"><code>wait-for.sh</code> 從 t0 輪詢，命中即 exit 0 + matched events；timeout 給 exit 124。</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 9: Filter -->
+  <section class="slide">
+    <div class="eyebrow">Filter 雙層</div>
+    <h2>什麼進 buffer、什麼撈出來</h2>
+    <div class="grid-2" style="margin-top: 24px">
+      <div>
+        <h3>① Extension 端</h3>
+        <p>寫進 buffer <strong>之前</strong>就 drop，省 RAM。<br/>
+          欄位：<code>action</code>、<code>host</code>、<code>pathPrefix</code>、<code>method</code>、<code>urlRegex</code>。<br/>
+          rule 由上往下，第一個命中為準。</p>
+        <pre style="margin-top: 14px"><span class="c"># 只抓自家 API 的 POST</span>
+default: <span class="k">deny</span>
+<span class="s">allow</span>  host=api.foo.com  method=POST</pre>
+      </div>
+      <div>
+        <h3>② Collector 端</h3>
+        <p>查詢時再過濾，不動 buffer 內容。<br/>
+          Query：<code>host</code> <code>method</code> <code>path</code> <code>status</code>(regex) <code>source</code> <code>kind</code> <code>direction</code> <code>since</code> ⋯⋯</p>
+        <pre style="margin-top: 14px"><span class="c"># 最近的 5xx</span>
+GET /events?<span class="k">status</span>=<span class="s">5..</span>&<span class="k">limit</span>=<span class="n">20</span>
+
+<span class="c"># 只看 client 送出的 ws frame</span>
+GET /events?<span class="k">source</span>=<span class="s">websocket</span>
+           &<span class="k">direction</span>=<span class="s">sent</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 10: Demo flow -->
+  <section class="slide">
+    <div class="eyebrow">Demo flow</div>
+    <h2>實際長這樣</h2>
+    <div class="term" style="margin-top: 20px">
+      <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i> Claude Code</div>
+<pre><span class="c">▶ 我</span>
+幫我看剛剛 /login 回什麼
+
+<span class="c">▶ Claude（自動觸發 web-log-parse）</span>
+$ curl -s '127.0.0.1:9999/events?path=/login&summary=0&limit=1'
+
+找到 1 筆 — <span class="accent">POST https://api.foo.com/login → 200</span>
+response body:
+{
+  "user_id": "u_8123",
+  "token": "<span class="warn">***</span>",
+  "expires_in": <span class="n">3600</span>
+}
+帳號驗證成功，token 期限 1 小時。要我幫你接著實作 token 自動 refresh 嗎？
+
+<span class="c">▶ 我</span>
+好，先等使用者真的登入再繼續
+
+<span class="c">▶ Claude（自動觸發 web-log-watch）</span>
+$ wait-for.sh --host api.foo.com --path /login --method POST --timeout 300
+<span class="muted">  ⋯ 等候中（最多 5 分鐘）</span>
+✓ 命中 — 2026-06-03T08:14:22Z
+繼續實作 refresh token logic ⋯</pre>
+    </div>
+  </section>
+
+  <!-- 11: web-log-watch -->
+  <section class="slide">
+    <div class="eyebrow">web-log-watch</div>
+    <h2>阻塞 → 命中 → <span class="accent">繼續</span></h2>
+    <div class="grid-2" style="margin-top: 22px">
+      <div>
+        <p>讓 Claude 在你操作 UI 期間「掛機等」，避免它先猜測或亂跑。</p>
+        <ul class="clean">
+          <li>記下 <code>t0</code>，只看 <strong>新</strong> 進來的封包，不誤判舊資料</li>
+          <li>每秒輪詢一次，命中即 exit 0 + matched events</li>
+          <li>支援所有 <code>/events</code> 條件 + <code>--contains</code> grep payload</li>
+          <li>Timeout 給人合理上限（預設 120s）</li>
+        </ul>
+      </div>
+      <div class="term">
+        <div class="bar"><i class="r"></i><i class="y"></i><i class="g"></i> wait-for.sh</div>
+<pre><span class="c"># 等任意 5xx</span>
+$ wait-for.sh --status <span class="s">'5..'</span> --timeout <span class="n">60</span>
+
+<span class="c"># 等 ws ready</span>
+$ wait-for.sh \
+    --source <span class="s">websocket</span> \
+    --kind <span class="s">frame</span> \
+    --direction <span class="s">received</span> \
+    --contains <span class="s">'"type":"ready"'</span>
+
+<span class="c"># Exit codes</span>
+<span class="accent">0</span>   matched
+<span class="warn">124</span> timeout
+<span class="pink">2</span>   collector offline</pre>
+      </div>
+    </div>
+  </section>
+
+  <!-- 12: Takeaway -->
+  <section class="slide">
+    <div class="eyebrow">收穫 / Takeaways</div>
+    <h2>能丟給 AI 的<br/>就<span class="accent">不要自己搬</span></h2>
+    <div class="grid-3" style="margin-top: 36px">
+      <div class="card">
+        <h4>觀察</h4>
+        <p>你在重複的小動作，就是工具該長出來的地方。</p>
+      </div>
+      <div class="card">
+        <h4>原則</h4>
+        <p>給 AI 接 API（HTTP 端點），而不是貼資料給它讀。</p>
+      </div>
+      <div class="card">
+        <h4>結構</h4>
+        <p>Capture / Storage / Query 分層，職責清晰才好擴充。</p>
+      </div>
+    </div>
+    <p class="muted" style="margin-top: 40px; font-family: var(--mono); font-size: clamp(13px,1.1vw,15px)">
+      Repo: <span class="accent2">~/project/web-log</span>　·
+      Skills: <span class="accent2">web-log-parse</span>, <span class="accent2">web-log-watch</span>
+    </p>
+    <div class="footnote">— fin —</div>
+  </section>
+
+</div>
+
+<script>
+  const slides = [...document.querySelectorAll('.slide')];
+  const bar = document.getElementById('bar');
+  const pageno = document.getElementById('pageno');
+  const pagetot = document.getElementById('pagetot');
+  pagetot.textContent = slides.length;
+  let i = 0;
+
+  function show(n) {
+    i = Math.max(0, Math.min(slides.length - 1, n));
+    slides.forEach((s, idx) => s.classList.toggle('active', idx === i));
+    bar.style.width = ((i + 1) / slides.length * 100) + '%';
+    pageno.textContent = i + 1;
+    location.hash = '#' + (i + 1);
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { show(i + 1); e.preventDefault(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { show(i - 1); e.preventDefault(); }
+    if (e.key === 'Home') show(0);
+    if (e.key === 'End') show(slides.length - 1);
+  });
+  document.addEventListener('click', e => {
+    if (e.target.closest('.hud')) return;
+    show(i + 1);
+  });
+  window.addEventListener('hashchange', () => {
+    const n = parseInt(location.hash.slice(1), 10);
+    if (!isNaN(n)) show(n - 1);
+  });
+
+  const startHash = parseInt(location.hash.slice(1), 10);
+  show(isNaN(startHash) ? 0 : startHash - 1);
+</script>
+</body>
+</html>
