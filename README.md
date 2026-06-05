@@ -73,6 +73,8 @@ node server.js
 WEB_LOG_MAX_BYTES=$((512*1024*1024)) node server.js
 ```
 
+> 💡 **不想手動啟動也可以**：裝好 skills（步驟 4）後，當你直接叫 Claude「看剛剛的 web log」而 collector 沒在跑，skill 會偵測到 collector offline，**提醒你並詢問要不要幫你在背景啟動**；你答應後它就會自動跑起 `node collector/server.js`，確認起來後再繼續查詢。詳見 [skills/web-log-parse/SKILL.md](skills/web-log-parse/SKILL.md)。
+
 ### 3. 載入 Chrome extension
 
 1. `chrome://extensions` → 右上開啟「開發人員模式」
@@ -88,6 +90,8 @@ ln -s ~/project/web-log/skills/web-log-watch ~/.claude/skills/web-log-watch
 
 - **`web-log-parse`** — 查詢 / 解析。「幫我看剛剛的 web log」「找 5xx」
 - **`web-log-watch`** — 阻塞等待。「等到 `/login` POST 出現再繼續」「等 ws 收到 ready 訊息」
+
+兩個 skill 在動作前都會先檢查 collector 狀態；**collector 沒啟動時不會默默失敗，而是提醒你並詢問是否幫你在背景啟動**（同意後才動手）。所以你大多時候不必自己先去開 collector。
 
 ---
 
