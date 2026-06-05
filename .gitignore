@@ -3,3 +3,6 @@ node_modules/
 .DS_Store
 .vscode/
 .idea/
+
+# local experiments / sensitive examples — keep repo to core (skills + extension + collector)
+examples/

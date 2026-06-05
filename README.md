@@ -249,7 +249,7 @@ curl -s 'http://127.0.0.1:9999/event/123' | jq .
 
 - Extension 改完 background.js 要回 `chrome://extensions` 按 reload
 - Collector 改完 server.js 直接重啟（buffer 會清掉）
-- Log schema 看 [skill/SKILL.md](skill/SKILL.md) 的 **Event schema** 段
+- Log schema 看 [skills/web-log-parse/SKILL.md](skills/web-log-parse/SKILL.md) 的 **Event schema** 段
 
 ---
 
