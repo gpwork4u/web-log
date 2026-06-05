@@ -40,8 +40,11 @@ done
 
 # Verify collector reachable.
 if ! curl -sf --max-time 3 "$COLLECTOR/status" >/dev/null; then
+  # Resolve collector dir relative to this script: skills/web-log-watch/scripts -> <repo>/collector
+  SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  COLLECTOR_DIR="$(cd "$SCRIPT_DIR/../../../collector" 2>/dev/null && pwd || echo "<repo>/collector")"
   cat >&2 <<EOF
-{"ok":false,"error":"collector offline at $COLLECTOR","hint":"cd ~/project/web-log/collector && node server.js"}
+{"ok":false,"error":"collector offline at $COLLECTOR","collectorDir":"$COLLECTOR_DIR","hint":"ask the user before starting it — cd '$COLLECTOR_DIR' && node server.js"}
 EOF
   exit 2
 fi

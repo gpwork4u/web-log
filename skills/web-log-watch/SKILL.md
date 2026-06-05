@@ -55,7 +55,8 @@ scripts/wait-for.sh --host api.foo.com --method POST --path /login
    ```bash
    curl -s http://127.0.0.1:9999/status | jq '{rules, count}'
    ```
-   若 filter 會擋掉要等的東西，提醒 user 改 popup rule（或主動幫他用 `POST /config` 改）。
+   - **collector 沒在跑**（連不到，或 `wait-for.sh` 回 exit 2 / `collector offline`）：別不問就跑下去。先明確告訴 user collector 沒啟動，再**主動詢問**要不要幫他在背景啟動：「collector 沒在跑，要我幫你跑起來再開始等嗎？」得到同意後以 `run_in_background` 啟動 `node <repo>/collector/server.js`（`<repo>` 是這個 skill 往上三層的 repo 根，預設 `~/project/web-log`；exit 2 的 JSON 裡 `collectorDir` 也會直接給路徑），等約 1 秒 `curl /status` 確認起來，並提醒 user 還要載入 extension 按「Start capturing」，之後再開始 watch。user 不要代勞就給手動指令。
+   - 若 filter 會擋掉要等的東西，提醒 user 改 popup rule（或主動幫他用 `POST /config` 改）。
 
 3. **設合理 timeout**。預設 120 秒。長流程（user 要去操作 UI）給 300+；CI 場景給 30。`--timeout 0` 等到天荒地老，少用。
 

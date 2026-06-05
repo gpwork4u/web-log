@@ -25,11 +25,23 @@ curl -s http://127.0.0.1:9999/status | jq .
 }
 ```
 
-若連不到：提示 user
-```
-cd ~/project/web-log/collector && node server.js
-# 並到 chrome://extensions 載入 ~/project/web-log/extension，按 popup「Start capturing」
-```
+### Collector 沒在跑時（curl 連不到）
+
+**不要默默略過，也不要不問就自己啟動。** 照這個流程走：
+
+1. 明確告訴 user：Web Log collector（`localhost:9999`）目前沒在跑，所以現在沒有封包可查。
+2. **主動詢問**要不要幫他啟動，例如：「collector 沒啟動，要我幫你在背景把它跑起來嗎？」
+3. **得到 user 同意後**才啟動 —— 以背景方式跑（用 `run_in_background`，不要前景卡住對話）：
+   ```bash
+   node <repo>/collector/server.js
+   ```
+   `<repo>/collector/` 是 repo 根目錄下、與 `skills/` 同層的目錄。從這個 skill 往上兩層即 repo 根（`skills/web-log-parse/` → repo）；可用 `realpath` 解析這個 SKILL.md 的位置推得。預設安裝路徑為 `~/project/web-log`。
+4. 啟動後等約 1 秒再 `curl -s http://127.0.0.1:9999/status` 確認起來了。
+5. 提醒 user：collector 只是 buffer，還要到 `chrome://extensions` 載入 `<repo>/extension` 並按 popup「**Start capturing**」，才會有封包進來。
+6. 若 user 不要你代勞，就把手動指令給他：
+   ```bash
+   cd ~/project/web-log/collector && node server.js
+   ```
 
 ## API 一覽
 
